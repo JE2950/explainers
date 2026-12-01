@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explainer Videos</title>
+<style>
+  :root{
+    --cream:#f7f3ea; --paper:#fffdf8; --ink:#1d2433; --navy:#1f2f4f; --muted:#6b6f7a;
+    --line:#e2dccd; --accent:#9b2335; --ok:#2e6b3f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+  header{background:var(--navy);color:#fff;padding:22px 24px}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:1.7rem;font-weight:normal;letter-spacing:.02em}
+  .wrap{max-width:1150px;margin:0 auto}
+  main{padding:22px 24px 60px}
+  button,.btn{font:inherit;font-size:.95rem;border:1px solid var(--navy);background:var(--navy);color:#fff;padding:8px 16px;border-radius:6px;cursor:pointer}
+  button.ghost{background:transparent;color:var(--navy)}
+  header button.ghost{color:#fff;border-color:rgba(255,255,255,.6)}
+  button.danger{background:transparent;color:var(--accent);border-color:var(--accent)}
+  button:disabled{opacity:.5;cursor:default}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+  .chip{background:var(--paper);color:var(--navy);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+  .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  input[type=search],input[type=text],input[type=password],select,textarea{
+    font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);width:100%}
+  .bar input[type=search]{width:auto;flex:1;min-width:200px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+  .card video{width:100%;aspect-ratio:16/9;background:#000;display:block}
+  .card .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .card h3{margin:0;font-size:1.1rem}
+  .tag{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+  .desc{color:var(--muted);font-size:.95rem;margin:0}
+  .card .tools{display:none;gap:8px;margin-top:8px}
+  body.admin .card .tools{display:flex}
+  .empty{color:var(--muted);text-align:center;padding:60px 0}
+  dialog{border:none;border-radius:12px;padding:0;max-width:520px;width:92vw;background:var(--paper)}
+  dialog::backdrop{background:rgba(20,25,40,.55)}
+  dialog form{padding:22px}
+  dialog h2{margin:0 0 14px;font-weight:normal}
+  label{display:block;font-size:.9rem;margin:12px 0 4px;color:var(--navy)}
+  .row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .note{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+  .status{margin-top:12px;font-size:.9rem}
+  .status.err{color:var(--accent)} .status.ok{color:var(--ok)}
+  progress{width:100%;margin-top:10px}
+  .drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--muted);cursor:pointer}
+  .drop.over{border-color:var(--navy);color:var(--navy)}
+  .pending{font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Explainer Videos</h1>
+    <div style="display:flex;gap:8px">
+      <button id="uploadBtn" class="ghost" hidden>+ Upload video</button>
+      <button id="adminBtn" class="ghost" title="Teacher sign-in">Teacher</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="bar">
+    <input type="search" id="search" placeholder="Search videos">
+    <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <p id="empty" class="empty" hidden>No videos yet.</p>
+</main>
+
+<!-- Teacher sign-in -->
+<dialog id="tokenDlg">
+  <form method="dialog" id="tokenForm">
+    <h2>Teacher sign-in</h2>
+    <label for="tokenIn">GitHub access token</label>
+    <input type="password" id="tokenIn" autocomplete="off" required>
+    <p class="note">Fine-grained token with <b>Contents: Read and write</b> on this repository only. It is stored in this browser and nowhere else.</p>
+    <div id="repoRow" hidden>
+      <label for="repoIn">Repository (owner/name)</label>
+      <input type="text" id="repoIn" placeholder="JE2950/explainers">
+    </div>
+    <p id="tokenStatus" class="status"></p>
+    <div class="row">
+      <button type="button" class="ghost" id="tokenCancel">Cancel</button>
+      <button type="submit" id="tokenSave">Sign in</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Upload / edit -->
+<dialog id="upDlg">
+  <form method="dialog" id="upForm">
+    <h2 id="upTitle">Upload video</h2>
+    <div id="fileWrap">
+      <div class="drop" id="drop">Drop a video here or click to choose<br><small>MP4 or WebM, under 100 MB</small></div>
+      <input type="file" id="fileIn" accept="video/mp4,video/webm,video/quicktime" hidden>
+      <p id="fileName" class="note"></p>
+    </div>
+    <label for="titleIn">Title</label>
+    <input type="text" id="titleIn" required>
+    <label for="subjIn">Subject</label>
+    <input type="text" id="subjIn" list="subjList" placeholder="Latin">
+    <datalist id="subjList"></datalist>
+    <label for="descIn">Description (optional)</label>
+    <textarea id="descIn" rows="2"></textarea>
+    <progress id="prog" hidden></progress>
+    <p id="upStatus" class="status"></p>
+    <div class="row">
+      <button type="button" class="ghost" id="upCancel">Cancel</button>
+      <button type="submit" id="upGo">Upload</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const DEFAULT_SUBJECTS = ["Latin","French","TPR","Geography"];
+  const MAX_BYTES = 100 * 1024 * 1024;   // GitHub hard limit per file
+  const LS_TOKEN = "explainers.token", LS_REPO = "explainers.repo";
+
+  const $ = id => document.getElementById(id);
+  let videos = [];          // manifest entries
+  let filter = "All";
+  let editing = null;       // id of entry being edited
+  let chosenFile = null;
+
+  /* ---------- repo detection ---------- */
+  function detectRepo(){
+    const saved = localStorage.getItem(LS_REPO);
+    if (saved) return saved;
+    const h = location.hostname;
+    if (h.endsWith(".github.io")){
+      const owner = h.split(".")[0];
+      const seg = location.pathname.split("/").filter(Boolean)[0];
+      return seg ? `${owner}/${seg}` : `${owner}/${h}`;
+    }
+    return null;
+  }
+  let REPO = detectRepo();
+  const token = () => localStorage.getItem(LS_TOKEN);
+
+  /* ---------- GitHub API ---------- */
+  async function gh(path, opts = {}){
+    const r = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+      ...opts,
+      headers: {
+        "Authorization": `Bearer ${token()}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(opts.body ? {"Content-Type":"application/json"} : {})
+      }
+    });
+    if (!r.ok){
+      let msg = `${r.status}`;
+      try { msg += " " + (await r.json()).message; } catch {}
+      throw new Error(msg);
+    }
+    return r.status === 204 ? null : r.json();
+  }
+
+  const b64Utf8 = s => btoa(unescape(encodeURIComponent(s)));
+  const fromB64Utf8 = s => decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+
+  function fileToB64(file){
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result.split(",")[1]);
+      fr.onerror = () => rej(fr.error);
+      fr.readAsDataURL(file);
+    });
+  }
+
+  // Read the live manifest from the default branch (not the Pages cache)
+  async function readRemoteManifest(branch){
+    try{
+      const f = await gh(`/contents/videos.json?ref=${branch}`);
+      return JSON.parse(fromB64Utf8(f.content));
+    }catch(e){
+      if (String(e.message).startsWith("404")) return [];
+      throw e;
+    }
+  }
+
+  // One commit: optional new blob(s) + optional deletions + new manifest
+  async function commit({message, mutate, addFiles = [], deletePaths = []}){
+    const repo = await gh("");
+    const branch = repo.default_branch;
+    const ref = await gh(`/git/ref/heads/${branch}`);
+    const parentSha = ref.object.sha;
+    const parent = await gh(`/git/commits/${parentSha}`);
+
+    const manifest = mutate(await readRemoteManifest(branch));
+
+    const tree = [];
+    for (const f of addFiles){
+      const blob = await gh("/git/blobs", {method:"POST", body: JSON.stringify({content:f.b64, encoding:"base64"})});
+      tree.push({path:f.path, mode:"100644", type:"blob", sha:blob.sha});
+    }
+    for (const p of deletePaths) tree.push({path:p, mode:"100644", type:"blob", sha:null});
+    tree.push({path:"videos.json", mode:"100644", type:"blob",
+               content: JSON.stringify(manifest, null, 2) + "\n"});
+
+    const newTree = await gh("/git/trees", {method:"POST", body: JSON.stringify({base_tree: parent.tree.sha, tree})});
+    const c = await gh("/git/commits", {method:"POST", body: JSON.stringify({message, tree:newTree.sha, parents:[parentSha]})});
+    await gh(`/git/refs/heads/${branch}`, {method:"PATCH", body: JSON.stringify({sha:c.sha})});
+    return manifest;
+  }
+
+  /* ---------- rendering ---------- */
+  function subjects(){
+    const s = new Set(DEFAULT_SUBJECTS);
+    videos.forEach(v => v.subject && s.add(v.subject));
+    return [...s];
+  }
+
+  function render(){
+    const used = new Set(videos.map(v => v.subject).filter(Boolean));
+    const chips = ["All", ...subjects().filter(s => used.has(s))];
+    $("chips").innerHTML = "";
+    chips.forEach(s => {
+      const b = document.createElement("button");
+      b.className = "chip" + (s === filter ? " on" : "");
+      b.textContent = s;
+      b.onclick = () => { filter = s; render(); };
+      $("chips").appendChild(b);
+    });
+    $("subjList").innerHTML = subjects().map(s => `<option value="${esc(s)}">`).join("");
+
+    const q = $("search").value.trim().toLowerCase();
+    const list = videos
+      .filter(v => filter === "All" || v.subject === filter)
+      .filter(v => !q || (v.title + " " + (v.description||"") + " " + (v.subject||"")).toLowerCase().includes(q))
+      .sort((a,b) => (b.added||"").localeCompare(a.added||""));
+
+    $("grid").innerHTML = "";
+    $("empty").hidden = list.length > 0;
+    $("empty").textContent = videos.length ? "No videos match." : "No videos yet.";
+
+    list.forEach(v => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <video controls preload="metadata" playsinline src="${esc(v.localUrl || v.file)}#t=0.1"></video>
+        <div class="body">
+          ${v.subject ? `<span class="tag">${esc(v.subject)}</span>` : ""}
+          <h3>${esc(v.title)}</h3>
+          ${v.description ? `<p class="desc">${esc(v.description)}</p>` : ""}
+          ${v.localUrl ? `<span class="pending">Saved. The public page updates within a few minutes.</span>` : ""}
+          <div class="tools">
+            <button class="ghost" data-act="edit">Edit</button>
+            <button class="danger" data-act="del">Delete</button>
+          </div>
+        </div>`;
+      card.querySelector('[data-act=edit]').onclick = () => openEdit(v);
+      card.querySelector('[data-act=del]').onclick = () => del(v);
+      $("grid").appendChild(card);
+    });
+  }
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  async function load(){
+    try{
+      const r = await fetch("videos.json?v=" + Date.now(), {cache:"no-store"});
+      videos = r.ok ? await r.json() : [];
+    }catch{ videos = []; }
+    render();
+  }
+
+  /* ---------- admin ---------- */
+  function setAdmin(on){
+    document.body.classList.toggle("admin", on);
+    $("uploadBtn").hidden = !on;
+    $("adminBtn").textContent = on ? "Sign out" : "Teacher";
+  }
+
+  $("adminBtn").onclick = () => {
+    if (document.body.classList.contains("admin")){
+      localStorage.removeItem(LS_TOKEN); setAdmin(false); return;
+    }
+    $("repoRow").hidden = !!REPO;
+    $("repoIn").value = REPO || "";
+    $("tokenStatus").textContent = "";
+    $("tokenDlg").showModal();
+  };
+  $("tokenCancel").onclick = () => $("tokenDlg").close();
+  $("tokenForm").onsubmit = async e => {
+    e.preventDefault();
+    const t = $("tokenIn").value.trim();
+    if (!REPO){
+      const r = $("repoIn").value.trim();
+      if (!/^[\w.-]+\/[\w.-]+$/.test(r)){ $("tokenStatus").textContent = "Enter the repository as owner/name."; $("tokenStatus").className="status err"; return; }
+      REPO = r; localStorage.setItem(LS_REPO, r);
+    }
+    localStorage.setItem(LS_TOKEN, t);
+    $("tokenStatus").className = "status"; $("tokenStatus").textContent = "Checking…";
+    try{
+      const repo = await gh("");
+      if (!repo.permissions || !repo.permissions.push) throw new Error("This token cannot write to " + REPO);
+      $("tokenDlg").close(); $("tokenIn").value = ""; setAdmin(true);
+    }catch(err){
+      localStorage.removeItem(LS_TOKEN);
+      $("tokenStatus").className = "status err"; $("tokenStatus").textContent = "Sign-in failed: " + err.message;
+    }
+  };
+
+  /* ---------- upload / edit ---------- */
+  function resetUpload(){
+    chosenFile = null; editing = null;
+    $("fileIn").value = ""; $("fileName").textContent = "";
+    $("titleIn").value = ""; $("subjIn").value = ""; $("descIn").value = "";
+    $("upStatus").textContent = ""; $("upStatus").className = "status";
+    $("prog").hidden = true; $("upGo").disabled = false; $("upCancel").disabled = false;
+  }
+  $("uploadBtn").onclick = () => {
+    resetUpload();
+    $("upTitle").textContent = "Upload video"; $("upGo").textContent = "Upload";
+    $("fileWrap").hidden = false;
+    $("upDlg").showModal();
+  };
+  function openEdit(v){
+    resetUpload(); editing = v.id;
+    $("upTitle").textContent = "Edit details"; $("upGo").textContent = "Save";
+    $("fileWrap").hidden = true;
+    $("titleIn").value = v.title; $("subjIn").value = v.subject || ""; $("descIn").value = v.description || "";
+    $("upDlg").showModal();
+  }
+  $("upCancel").onclick = () => $("upDlg").close();
+
+  const drop = $("drop");
+  drop.onclick = () => $("fileIn").click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); pick(e.dataTransfer.files[0]); };
+  $("fileIn").onchange = e => pick(e.target.files[0]);
+
+  function pick(f){
+    if (!f) return;
+    if (f.size > MAX_BYTES){
+      $("fileName").textContent = `${f.name} is ${(f.size/1048576).toFixed(0)} MB. GitHub accepts files under 100 MB. Export it at a lower quality and try again.`;
+      chosenFile = null; return;
+    }
+    chosenFile = f;
+    $("fileName").textContent = `${f.name} (${(f.size/1048576).toFixed(1)} MB)`;
+    if (!$("titleIn").value) $("titleIn").value = f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ");
+  }
+
+  function slug(s){
+    return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"")
+            .replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60) || "video";
+  }
+
+  function status(msg, cls=""){ $("upStatus").textContent = msg; $("upStatus").className = "status " + cls; }
+
+  $("upForm").onsubmit = async e => {
+    e.preventDefault();
+    const title = $("titleIn").value.trim();
+    const subject = $("subjIn").value.trim();
+    const description = $("descIn").value.trim();
+    if (!title) return;
+    if (!editing && !chosenFile){ status("Choose a video file first.", "err"); return; }
+
+    $("upGo").disabled = true; $("upCancel").disabled = true; $("prog").hidden = false; $("prog").removeAttribute("value");
+
+    try{
+      if (editing){
+        status("Saving…");
+        const id = editing;
+        videos = await commit({
+          message: `Edit details: ${title}`,
+          mutate: m => m.map(v => v.id === id ? {...v, title, subject, description} : v)
+        });
+      } else {
+        status("Reading file…");
+        const ext = (chosenFile.name.match(/\.[^.]+$/) || [".mp4"])[0].toLowerCase();
+        const id = `${new Date().toISOString().slice(0,10)}-${slug(title)}-${Math.random().toString(36).slice(2,6)}`;
+        const path = `videos/${id}${ext}`;
+        const b64 = await fileToB64(chosenFile);
+        status("Uploading to GitHub… keep this tab open.");
+        const entry = {id, title, subject, description, file:path, added:new Date().toISOString()};
+        videos = await commit({
+          message: `Add video: ${title}`,
+          addFiles: [{path, b64}],
+          mutate: m => [...m, entry]
+        });
+        // Show it straight away while GitHub Pages rebuilds
+        const local = videos.find(v => v.id === id);
+        if (local) local.localUrl = URL.createObjectURL(chosenFile);
+      }
+      status("Saved to the repository.", "ok");
+      render();
+      setTimeout(() => $("upDlg").close(), 900);
+    }catch(err){
+      status("Failed: " + err.message, "err");
+      $("upGo").disabled = false; $("upCancel").disabled = false;
+    }finally{
+      $("prog").hidden = true;
+    }
+  };
+
+  async function del(v){
+    if (!confirm(`Delete "${v.title}"? This removes the video file from the repository.`)) return;
+    try{
+      videos = await commit({
+        message: `Delete video: ${v.title}`,
+        deletePaths: [v.file],
+        mutate: m => m.filter(x => x.id !== v.id)
+      });
+      render();
+    }catch(err){ alert("Delete failed: " + err.message); }
+  }
+
+  /* ---------- start ---------- */
+  $("search").oninput = render;
+  if (token() && REPO) setAdmin(true);
+  load();
+})();
+</script>
+</body>
+</html>
