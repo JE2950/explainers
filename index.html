@@ -49,6 +49,8 @@
   progress{width:100%;margin-top:10px}
   .drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--muted);cursor:pointer}
   .drop.over{border-color:var(--navy);color:var(--navy)}
+  .loop.on{background:var(--navy);color:#fff}
+  .loopAll{display:flex;align-items:center;gap:6px;font-size:.95rem;color:var(--navy);cursor:pointer;margin-left:auto}
   .pending{font-size:.8rem;color:var(--muted)}
 </style>
 </head>
@@ -67,6 +69,7 @@
   <div class="bar">
     <input type="search" id="search" placeholder="Search videos">
     <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    <label class="loopAll"><input type="checkbox" id="loopAll"> Loop all</label>
   </div>
   <div id="grid" class="grid"></div>
   <p id="empty" class="empty" hidden>No videos yet.</p>
@@ -127,6 +130,8 @@
   let filter = "All";
   let editing = null;       // id of entry being edited
   let chosenFile = null;
+  const LS_LOOP = "explainers.loopAll";
+  const loopIds = new Set();
 
   /* ---------- repo detection ---------- */
   function detectRepo(){
@@ -249,12 +254,21 @@
           ${v.subject ? `<span class="tag">${esc(v.subject)}</span>` : ""}
           <h3>${esc(v.title)}</h3>
           ${v.description ? `<p class="desc">${esc(v.description)}</p>` : ""}
+          <div style="margin-top:8px"><button class="ghost loop" data-act="loop">&#8635; Loop</button></div>
           ${v.localUrl ? `<span class="pending">Saved. The public page updates within a few minutes.</span>` : ""}
           <div class="tools">
             <button class="ghost" data-act="edit">Edit</button>
             <button class="danger" data-act="del">Delete</button>
           </div>
         </div>`;
+      const vid = card.querySelector("video"), lb = card.querySelector('[data-act=loop]');
+      const setLoop = on => { vid.loop = on; lb.classList.toggle("on", on); lb.setAttribute("aria-pressed", on); };
+      setLoop(loopIds.has(v.id) || $("loopAll").checked);
+      lb.onclick = () => {
+        const on = !vid.loop; setLoop(on);
+        on ? loopIds.add(v.id) : loopIds.delete(v.id);
+        if (!on && $("loopAll").checked){ $("loopAll").checked = false; localStorage.setItem(LS_LOOP, "0"); }
+      };
       card.querySelector('[data-act=edit]').onclick = () => openEdit(v);
       card.querySelector('[data-act=del]').onclick = () => del(v);
       $("grid").appendChild(card);
@@ -416,6 +430,15 @@
 
   /* ---------- start ---------- */
   $("search").oninput = render;
+  $("loopAll").checked = localStorage.getItem(LS_LOOP) === "1";
+  $("loopAll").onchange = e => {
+    localStorage.setItem(LS_LOOP, e.target.checked ? "1" : "0");
+    if (!e.target.checked) loopIds.clear();
+    document.querySelectorAll(".card").forEach(c => {
+      c.querySelector("video").loop = e.target.checked;
+      const b = c.querySelector("[data-act=loop]"); b.classList.toggle("on", e.target.checked); b.setAttribute("aria-pressed", e.target.checked);
+    });
+  };
   if (token() && REPO) setAdmin(true);
   load();
 })();
